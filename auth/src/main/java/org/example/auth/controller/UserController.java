@@ -1,24 +1,48 @@
 package org.example.auth.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.auth.dto.request.CreateUserDto;
+import org.example.auth.dto.response.ApiResponse;
 import org.example.auth.dto.response.UserResponseDto;
 import org.example.auth.service.UserService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/users")
+@Tag(name = "User Management", description = "Endpoints for creating and managing users")
 public class UserController {
     private final UserService userService;
 
+    @Operation(summary = "Create a new user", description = "Validates uniqueness of email, username, and phone, then creates a new user account.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "User created successfully"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid request payload or duplicate user data")
+    })
     @PostMapping
-    public ResponseEntity<UserResponseDto> createUser(@Valid @RequestBody CreateUserDto createUserDto) {
-        return ResponseEntity.ok(userService.createUser(createUserDto));
+    public ResponseEntity<ApiResponse<UserResponseDto>> createUser(@Valid @RequestBody CreateUserDto createUserDto) {
+        return new ResponseEntity<>(
+                ApiResponse.success(userService.createUser(createUserDto), "User created successfully"),
+                HttpStatus.CREATED
+        );
+    }
+
+    @Operation(summary = "Get all users", description = "Retrieves a list of all registered users.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Users retrieved successfully")
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<UserResponseDto>>> getAllUsers() {
+        return ResponseEntity.ok(ApiResponse.success(userService.findAllUsers(), "Users retrieved successfully"));
     }
 }

@@ -9,6 +9,9 @@ import org.example.auth.repository.UserRepository;
 import org.example.auth.service.UserService;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
@@ -25,6 +28,7 @@ public class UserServiceImpl implements UserService {
                 .email(request.getEmail())
                 .phone(request.getPhone())
                 .role(request.getRole())
+                .createdAt(LocalDateTime.now())
                 .firstName(request.getFirstName())
                 .lastName(request.getLastName())
                 .build();
@@ -32,6 +36,14 @@ public class UserServiceImpl implements UserService {
         User savedUser = userRepository.save(user);
 
         return mapToResponseDto(savedUser);
+    }
+
+    @Override
+    public List<UserResponseDto> findAllUsers() {
+        return userRepository.findAll()
+                .stream()
+                .map(this::mapToResponseDto)
+                .toList();
     }
 
     private void validateRequest(CreateUserDto request) {
