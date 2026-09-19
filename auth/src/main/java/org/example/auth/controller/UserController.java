@@ -8,9 +8,11 @@ import lombok.RequiredArgsConstructor;
 import org.example.auth.dto.request.CreateUserDto;
 import org.example.auth.dto.response.ApiResponse;
 import org.example.auth.dto.response.UserResponseDto;
+import org.example.auth.entity.User;
 import org.example.auth.service.UserService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -44,5 +46,10 @@ public class UserController {
     @GetMapping
     public ResponseEntity<ApiResponse<List<UserResponseDto>>> getAllUsers() {
         return ResponseEntity.ok(ApiResponse.success(userService.findAllUsers(), "Users retrieved successfully"));
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<UserResponseDto>> getCurrentUser(){
+        return ResponseEntity.ok(ApiResponse.success(userService.getCurrentUser(), "Users retrieved successfully"));
     }
 }

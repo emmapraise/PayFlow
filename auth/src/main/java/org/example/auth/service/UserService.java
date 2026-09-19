@@ -8,4 +8,5 @@ import java.util.List;
 public interface UserService {
     UserResponseDto createUser(CreateUserDto request);
     List<UserResponseDto> findAllUsers();
+    UserResponseDto getCurrentUser();
 }
