@@ -7,6 +7,7 @@ import org.example.auth.dto.response.UserResponseDto;
 import org.example.auth.entity.User;
 import org.example.auth.repository.UserRepository;
 import org.example.auth.service.UserService;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -16,15 +17,17 @@ import java.util.List;
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     @Transactional
     public UserResponseDto createUser(CreateUserDto request) {
         validateRequest(request);
+        String passwordHash = passwordEncoder.encode(request.getPassword());
 
         User user = User.builder()
                 .username(request.getUsername())
-                .password(request.getPassword())
+                .password(passwordHash)
                 .email(request.getEmail())
                 .phone(request.getPhone())
                 .role(request.getRole())
