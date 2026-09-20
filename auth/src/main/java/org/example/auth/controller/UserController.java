@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.example.auth.constants.MessageConstants;
 import org.example.auth.dto.request.CreateUserDto;
 import org.example.auth.dto.response.ApiResponse;
 import org.example.auth.dto.response.UserResponseDto;
@@ -34,7 +35,7 @@ public class UserController {
     @PostMapping
     public ResponseEntity<ApiResponse<UserResponseDto>> createUser(@Valid @RequestBody CreateUserDto createUserDto) {
         return new ResponseEntity<>(
-                ApiResponse.success(userService.createUser(createUserDto), "User created successfully"),
+                ApiResponse.success(userService.createUser(createUserDto), MessageConstants.USER_CREATED_SUCCESS),
                 HttpStatus.CREATED
         );
     }
@@ -43,13 +44,13 @@ public class UserController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Users retrieved successfully")
     @GetMapping
     public ResponseEntity<ApiResponse<List<UserResponseDto>>> getAllUsers() {
-        return ResponseEntity.ok(ApiResponse.success(userService.findAllUsers(), "Users retrieved successfully"));
+        return ResponseEntity.ok(ApiResponse.success(userService.findAllUsers(), MessageConstants.USERS_RETRIEVED_SUCCESS));
     }
 
     @Operation(summary = "Get login user", description = "Retrieves current login user information")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "User retrieved successfully")
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<UserResponseDto>> getCurrentUser(){
-        return ResponseEntity.ok(ApiResponse.success(userService.getCurrentUser(), "Users retrieved successfully"));
+        return ResponseEntity.ok(ApiResponse.success(userService.getCurrentUser(), MessageConstants.USER_PROFILE_RETRIEVED_SUCCESS));
     }
 }

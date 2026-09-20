@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.example.auth.constants.MessageConstants;
 import org.example.auth.dto.request.CreateUserDto;
 import org.example.auth.dto.request.LoginRequestDto;
 import org.example.auth.dto.request.RefreshTokenRequestDto;
@@ -35,7 +36,7 @@ public class AuthController {
     public ResponseEntity<ApiResponse<AuthResponseDto>> register(@Valid @RequestBody CreateUserDto request) {
         AuthResponseDto authResponse = authService.register(request);
         return new ResponseEntity<>(
-                ApiResponse.success(authResponse, "User registered successfully"),
+                ApiResponse.success(authResponse, MessageConstants.USER_REGISTERED_SUCCESS),
                 HttpStatus.CREATED
         );
     }
@@ -48,7 +49,7 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponseDto>> login(@Valid @RequestBody LoginRequestDto request) {
         AuthResponseDto authResponse = authService.login(request);
-        return ResponseEntity.ok(ApiResponse.success(authResponse, "Login successful"));
+        return ResponseEntity.ok(ApiResponse.success(authResponse, MessageConstants.LOGIN_SUCCESS));
     }
 
     @Operation(summary = "Refresh access token", description = "Generates a new access token (and rotates refresh token) using a valid refresh token.")
@@ -59,6 +60,6 @@ public class AuthController {
     @PostMapping("/refresh-token")
     public ResponseEntity<ApiResponse<AuthResponseDto>> refreshToken(@Valid @RequestBody RefreshTokenRequestDto request) {
         AuthResponseDto authResponse = authService.refreshToken(request);
-        return ResponseEntity.ok(ApiResponse.success(authResponse, "Token refreshed successfully"));
+        return ResponseEntity.ok(ApiResponse.success(authResponse, MessageConstants.TOKEN_REFRESHED_SUCCESS));
     }
 }

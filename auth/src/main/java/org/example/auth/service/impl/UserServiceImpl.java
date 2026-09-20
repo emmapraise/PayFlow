@@ -2,9 +2,11 @@ package org.example.auth.service.impl;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.example.auth.constants.MessageConstants;
 import org.example.auth.dto.request.CreateUserDto;
 import org.example.auth.dto.response.UserResponseDto;
 import org.example.auth.entity.User;
+import org.example.auth.exception.ResourceAlreadyExistsException;
 import org.example.auth.mapper.UserMapper;
 import org.example.auth.repository.UserRepository;
 import org.example.auth.service.UserService;
@@ -49,11 +51,14 @@ public class UserServiceImpl implements UserService {
     }
 
     private void validateRequest(CreateUserDto request) {
-        if (userRepository.existsByEmail(request.getEmail()))
-            throw new  IllegalArgumentException("Email already in use: ".concat(request.getEmail()));
-        if (userRepository.existsByUsername(request.getUsername()))
-            throw new  IllegalArgumentException("Username already in use: ".concat(request.getUsername()));
-        if (userRepository.existsByPhone(request.getPhone()))
-            throw new  IllegalArgumentException("Phone already in use: ".concat(request.getPhone()));
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new ResourceAlreadyExistsException(MessageConstants.EMAIL_ALREADY_EXISTS);
+        }
+        if (userRepository.existsByUsername(request.getUsername())) {
+            throw new ResourceAlreadyExistsException(MessageConstants.USERNAME_ALREADY_EXISTS);
+        }
+        if (userRepository.existsByPhone(request.getPhone())) {
+            throw new ResourceAlreadyExistsException(MessageConstants.PHONE_ALREADY_EXISTS);
+        }
     }
 }

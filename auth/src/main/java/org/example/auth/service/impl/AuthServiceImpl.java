@@ -1,6 +1,7 @@
 package org.example.auth.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.example.auth.constants.MessageConstants;
 import org.example.auth.dto.request.CreateUserDto;
 import org.example.auth.dto.request.LoginRequestDto;
 import org.example.auth.dto.request.RefreshTokenRequestDto;
@@ -10,6 +11,9 @@ import org.example.auth.entity.Outbox;
 import org.example.auth.entity.User;
 import org.example.auth.enums.OutboxStatus;
 import org.example.auth.event.UserRegisteredEvent;
+import org.example.auth.exception.InvalidTokenException;
+import org.example.auth.exception.ResourceAlreadyExistsException;
+import org.example.auth.exception.ResourceNotFoundException;
 import org.example.auth.mapper.UserMapper;
 import org.example.auth.repository.OutboxRepository;
 import org.example.auth.repository.UserRepository;
@@ -93,7 +97,7 @@ public class AuthServiceImpl implements AuthService {
 
         // 2. If authentication did not throw an exception, retrieve user from DB
         User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + request.getEmail()));
+                .orElseThrow(() -> new ResourceNotFoundException(MessageConstants.USER_NOT_FOUND));
 
         // 3. Generate new Access and Refresh tokens
         String accessToken = jwtService.generateToken(user);
@@ -114,14 +118,14 @@ public class AuthServiceImpl implements AuthService {
         String userEmail = jwtService.extractUsername(refreshToken);
 
         if (userEmail == null) {
-            throw new IllegalArgumentException("Invalid refresh token");
+            throw new InvalidTokenException(MessageConstants.INVALID_OR_EXPIRED_REFRESH_TOKEN);
         }
 
         User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + userEmail));
+                .orElseThrow(() -> new ResourceNotFoundException(MessageConstants.USER_NOT_FOUND));
 
         if (!jwtService.isTokenValid(refreshToken, user)) {
-            throw new IllegalArgumentException("Refresh token is expired or invalid");
+            throw new InvalidTokenException(MessageConstants.INVALID_OR_EXPIRED_REFRESH_TOKEN);
         }
 
         String newAccessToken = jwtService.generateToken(user);
@@ -138,13 +142,13 @@ public class AuthServiceImpl implements AuthService {
 
     private void validateNewUser(CreateUserDto request) {
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException("Email already in use: " + request.getEmail());
+            throw new ResourceAlreadyExistsException(MessageConstants.EMAIL_ALREADY_EXISTS);
         }
         if (userRepository.existsByUsername(request.getUsername())) {
-            throw new IllegalArgumentException("Username already in use: " + request.getUsername());
+            throw new ResourceAlreadyExistsException(MessageConstants.USERNAME_ALREADY_EXISTS);
         }
         if (userRepository.existsByPhone(request.getPhone())) {
-            throw new IllegalArgumentException("Phone already in use: " + request.getPhone());
+            throw new ResourceAlreadyExistsException(MessageConstants.PHONE_ALREADY_EXISTS);
         }
     }
 }
