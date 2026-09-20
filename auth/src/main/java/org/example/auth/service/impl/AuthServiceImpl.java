@@ -6,6 +6,7 @@ import org.example.auth.dto.request.LoginRequestDto;
 import org.example.auth.dto.response.AuthResponseDto;
 import org.example.auth.dto.response.UserResponseDto;
 import org.example.auth.entity.User;
+import org.example.auth.mapper.UserMapper;
 import org.example.auth.repository.UserRepository;
 import org.example.auth.service.AuthService;
 import org.example.auth.service.JwtService;
@@ -25,6 +26,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
+    private final UserMapper userMapper;
 
     @Value("${application.security.jwt.expiration}")
     private long jwtExpiration;
@@ -34,17 +36,9 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponseDto register(CreateUserDto request) {
         validateNewUser(request);
 
-        User user = User.builder()
-                .username(request.getUsername())
-                .password(passwordEncoder.encode(request.getPassword()))
-                .email(request.getEmail())
-                .phone(request.getPhone())
-                .firstName(request.getFirstName())
-                .lastName(request.getLastName())
-                .role(request.getRole())
-                .enabled(true)
-                .createdBy("SELF_REGISTRATION")
-                .build();
+        String passwordHash = passwordEncoder.encode(request.getPassword());
+        User user = userMapper.toEntity(request, passwordHash);
+        user.setCreatedBy("SELF_REGISTRATION");
 
         User savedUser = userRepository.save(user);
         String jwtToken = jwtService.generateToken(savedUser);
@@ -53,7 +47,7 @@ public class AuthServiceImpl implements AuthService {
                 .token(jwtToken)
                 .tokenType("Bearer")
                 .expiresIn(jwtExpiration)
-                .user(mapToUserResponseDto(savedUser))
+                .user(userMapper.toResponseDto(savedUser))
                 .build();
     }
 
@@ -75,7 +69,7 @@ public class AuthServiceImpl implements AuthService {
                 .token(jwtToken)
                 .tokenType("Bearer")
                 .expiresIn(jwtExpiration)
-                .user(mapToUserResponseDto(user))
+                .user(userMapper.toResponseDto(user))
                 .build();
     }
 
@@ -89,19 +83,5 @@ public class AuthServiceImpl implements AuthService {
         if (userRepository.existsByPhone(request.getPhone())) {
             throw new IllegalArgumentException("Phone already in use: " + request.getPhone());
         }
-    }
-
-    private UserResponseDto mapToUserResponseDto(User user) {
-        return UserResponseDto.builder()
-                .id(user.getId())
-                .username(user.getUsername())
-                .email(user.getEmail())
-                .phone(user.getPhone())
-                .firstName(user.getFirstName())
-                .lastName(user.getLastName())
-                .role(String.valueOf(user.getRole()))
-                .enabled(user.isEnabled())
-                .createdAt(user.getCreatedAt())
-                .build();
     }
 }
