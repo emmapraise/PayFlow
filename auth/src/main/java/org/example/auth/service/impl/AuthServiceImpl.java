@@ -7,10 +7,12 @@ import org.example.auth.dto.request.RefreshTokenRequestDto;
 import org.example.auth.dto.response.AuthResponseDto;
 import org.example.auth.dto.response.UserResponseDto;
 import org.example.auth.entity.User;
+import org.example.auth.event.UserRegisteredEvent;
 import org.example.auth.mapper.UserMapper;
 import org.example.auth.repository.UserRepository;
 import org.example.auth.service.AuthService;
 import org.example.auth.service.JwtService;
+import org.example.auth.service.producer.UserEventProducer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -28,6 +30,7 @@ public class AuthServiceImpl implements AuthService {
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
     private final UserMapper userMapper;
+    private final UserEventProducer userEventProducer;
 
     @Value("${application.security.jwt.expiration}")
     private long jwtExpiration;
@@ -44,6 +47,16 @@ public class AuthServiceImpl implements AuthService {
         User savedUser = userRepository.save(user);
         String accessToken = jwtService.generateToken(savedUser);
         String refreshToken = jwtService.generateRefreshToken(savedUser);
+
+        UserRegisteredEvent userRegisteredEvent = UserRegisteredEvent.builder()
+                .userId(savedUser.getId())
+                .firstName(savedUser.getFirstName())
+                .email(savedUser.getEmail())
+                .phone(savedUser.getPhone())
+                .lastName(savedUser.getLastName())
+                .build();
+
+        userEventProducer.sendUserRegisteredEvent(userRegisteredEvent);
 
         return AuthResponseDto.builder()
                 .token(accessToken)
