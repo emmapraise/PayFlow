@@ -1,4 +1,4 @@
-package org.example.auth.entity;
+package org.example.auth.enums;
 
 public enum Role {
     USER,

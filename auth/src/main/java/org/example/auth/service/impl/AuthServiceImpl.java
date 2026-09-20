@@ -6,9 +6,12 @@ import org.example.auth.dto.request.LoginRequestDto;
 import org.example.auth.dto.request.RefreshTokenRequestDto;
 import org.example.auth.dto.response.AuthResponseDto;
 import org.example.auth.dto.response.UserResponseDto;
+import org.example.auth.entity.Outbox;
 import org.example.auth.entity.User;
+import org.example.auth.enums.OutboxStatus;
 import org.example.auth.event.UserRegisteredEvent;
 import org.example.auth.mapper.UserMapper;
+import org.example.auth.repository.OutboxRepository;
 import org.example.auth.repository.UserRepository;
 import org.example.auth.service.AuthService;
 import org.example.auth.service.JwtService;
@@ -20,6 +23,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 @RequiredArgsConstructor
@@ -31,6 +35,8 @@ public class AuthServiceImpl implements AuthService {
     private final AuthenticationManager authenticationManager;
     private final UserMapper userMapper;
     private final UserEventProducer userEventProducer;
+    private final OutboxRepository outboxRepository;
+    private final ObjectMapper objectMapper;
 
     @Value("${application.security.jwt.expiration}")
     private long jwtExpiration;
@@ -48,15 +54,7 @@ public class AuthServiceImpl implements AuthService {
         String accessToken = jwtService.generateToken(savedUser);
         String refreshToken = jwtService.generateRefreshToken(savedUser);
 
-        UserRegisteredEvent userRegisteredEvent = UserRegisteredEvent.builder()
-                .userId(savedUser.getId())
-                .firstName(savedUser.getFirstName())
-                .email(savedUser.getEmail())
-                .phone(savedUser.getPhone())
-                .lastName(savedUser.getLastName())
-                .build();
-
-        userEventProducer.sendUserRegisteredEvent(userRegisteredEvent);
+        sendEvent(savedUser);
 
         return AuthResponseDto.builder()
                 .token(accessToken)
@@ -65,6 +63,25 @@ public class AuthServiceImpl implements AuthService {
                 .expiresIn(jwtExpiration)
                 .user(userMapper.toResponseDto(savedUser))
                 .build();
+    }
+
+    private void sendEvent(User user) {
+        UserRegisteredEvent userRegisteredEvent = UserRegisteredEvent.builder()
+                .userId(user.getId())
+                .firstName(user.getFirstName())
+                .email(user.getEmail())
+                .phone(user.getPhone())
+                .lastName(user.getLastName())
+                .build();
+
+        String payload = objectMapper.writeValueAsString(userRegisteredEvent);
+
+        Outbox outbox = Outbox.builder()
+                .type("User").eventId(user.getId()).eventType("User Registration").payload(payload).outboxStatus(OutboxStatus.PENDING).build();
+
+        outboxRepository.save(outbox);
+//        userEventProducer.sendUserRegisteredEvent(userRegisteredEvent);
+
     }
 
     @Override
