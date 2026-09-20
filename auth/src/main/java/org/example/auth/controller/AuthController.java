@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.example.auth.dto.request.CreateUserDto;
 import org.example.auth.dto.request.LoginRequestDto;
+import org.example.auth.dto.request.RefreshTokenRequestDto;
 import org.example.auth.dto.response.ApiResponse;
 import org.example.auth.dto.response.AuthResponseDto;
 import org.example.auth.service.AuthService;
@@ -48,5 +49,16 @@ public class AuthController {
     public ResponseEntity<ApiResponse<AuthResponseDto>> login(@Valid @RequestBody LoginRequestDto request) {
         AuthResponseDto authResponse = authService.login(request);
         return ResponseEntity.ok(ApiResponse.success(authResponse, "Login successful"));
+    }
+
+    @Operation(summary = "Refresh access token", description = "Generates a new access token (and rotates refresh token) using a valid refresh token.")
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Token refreshed successfully"),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid or expired refresh token")
+    })
+    @PostMapping("/refresh-token")
+    public ResponseEntity<ApiResponse<AuthResponseDto>> refreshToken(@Valid @RequestBody RefreshTokenRequestDto request) {
+        AuthResponseDto authResponse = authService.refreshToken(request);
+        return ResponseEntity.ok(ApiResponse.success(authResponse, "Token refreshed successfully"));
     }
 }

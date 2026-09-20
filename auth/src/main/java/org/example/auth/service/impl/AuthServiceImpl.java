@@ -3,6 +3,7 @@ package org.example.auth.service.impl;
 import lombok.RequiredArgsConstructor;
 import org.example.auth.dto.request.CreateUserDto;
 import org.example.auth.dto.request.LoginRequestDto;
+import org.example.auth.dto.request.RefreshTokenRequestDto;
 import org.example.auth.dto.response.AuthResponseDto;
 import org.example.auth.dto.response.UserResponseDto;
 import org.example.auth.entity.User;
@@ -41,10 +42,12 @@ public class AuthServiceImpl implements AuthService {
         user.setCreatedBy("SELF_REGISTRATION");
 
         User savedUser = userRepository.save(user);
-        String jwtToken = jwtService.generateToken(savedUser);
+        String accessToken = jwtService.generateToken(savedUser);
+        String refreshToken = jwtService.generateRefreshToken(savedUser);
 
         return AuthResponseDto.builder()
-                .token(jwtToken)
+                .token(accessToken)
+                .refreshToken(refreshToken)
                 .tokenType("Bearer")
                 .expiresIn(jwtExpiration)
                 .user(userMapper.toResponseDto(savedUser))
@@ -62,11 +65,41 @@ public class AuthServiceImpl implements AuthService {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + request.getEmail()));
 
-        // 3. Generate new JWT token
-        String jwtToken = jwtService.generateToken(user);
+        // 3. Generate new Access and Refresh tokens
+        String accessToken = jwtService.generateToken(user);
+        String refreshToken = jwtService.generateRefreshToken(user);
 
         return AuthResponseDto.builder()
-                .token(jwtToken)
+                .token(accessToken)
+                .refreshToken(refreshToken)
+                .tokenType("Bearer")
+                .expiresIn(jwtExpiration)
+                .user(userMapper.toResponseDto(user))
+                .build();
+    }
+
+    @Override
+    public AuthResponseDto refreshToken(RefreshTokenRequestDto request) {
+        String refreshToken = request.getRefreshToken();
+        String userEmail = jwtService.extractUsername(refreshToken);
+
+        if (userEmail == null) {
+            throw new IllegalArgumentException("Invalid refresh token");
+        }
+
+        User user = userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + userEmail));
+
+        if (!jwtService.isTokenValid(refreshToken, user)) {
+            throw new IllegalArgumentException("Refresh token is expired or invalid");
+        }
+
+        String newAccessToken = jwtService.generateToken(user);
+        String newRefreshToken = jwtService.generateRefreshToken(user);
+
+        return AuthResponseDto.builder()
+                .token(newAccessToken)
+                .refreshToken(newRefreshToken)
                 .tokenType("Bearer")
                 .expiresIn(jwtExpiration)
                 .user(userMapper.toResponseDto(user))
