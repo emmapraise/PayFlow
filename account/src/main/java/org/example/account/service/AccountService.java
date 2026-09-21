@@ -1,0 +1,14 @@
+package org.example.account.service;
+
+import org.example.account.dto.request.CreateAccountDto;
+import org.example.account.dto.response.AccountResponse;
+
+import java.util.List;
+
+public interface AccountService {
+    AccountResponse createAccount(CreateAccountDto createAccountDto);
+
+    List<AccountResponse> getUserAccounts(String userId);
+
+    AccountResponse getAccountByAccountNumber(String accountNumber);
+}
