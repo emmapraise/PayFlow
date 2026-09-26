@@ -13,6 +13,7 @@ import org.example.account.entity.Account;
 import org.example.account.entity.Outbox;
 import org.example.account.enums.AccountStatus;
 import org.example.account.enums.EventTypes;
+import org.example.account.enums.InboxStatus;
 import org.example.account.enums.OutboxStatus;
 import org.example.account.event.AccountDepositedEvent;
 import org.example.account.event.AccountReservedEvent;
@@ -25,6 +26,7 @@ import org.example.account.mapper.AccountMapper;
 import org.example.account.repository.AccountRepository;
 import org.example.account.repository.OutboxRepository;
 import org.example.account.service.AccountService;
+import org.example.account.service.InboxService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,10 +47,12 @@ public class AccountServiceImpl implements AccountService {
 
     private final AccountRepository accountRepository;
     private final OutboxRepository outboxRepository;
+    private final InboxService inboxService;
     private final AccountMapper accountMapper;
     private final ObjectMapper objectMapper;
 
     @Override
+    @Transactional
     public AccountResponse createAccount(CreateAccountDto createAccountDto) {
         String accountNumber = generateAccountNumber();
         Account account = accountMapper.toEntity(createAccountDto, accountNumber);
@@ -126,13 +130,23 @@ public class AccountServiceImpl implements AccountService {
         log.info("Processing PaymentInitiatedEvent for paymentId: {}, sourceAccount: {}, amount: {}",
                 event.getPaymentId(), event.getSourceAccountId(), event.getAmount());
 
+        String messageId = event.getPaymentId();
+        String eventType = EventTypes.PAYMENT_INITIATED.name();
+
+        if (inboxService.isAlreadyProcessed(messageId, eventType)) {
+            log.warn("PaymentInitiatedEvent already processed for paymentId: {}. Skipping duplicate.", messageId);
+            return;
+        }
+
         // Support looking up account by either primary key UUID (id) OR accountNumber
         Optional<Account> accountOpt = accountRepository.findById(event.getSourceAccountId())
                 .or(() -> accountRepository.findAccountByAccountNumber(event.getSourceAccountId()));
 
         if (accountOpt.isEmpty()) {
+            String reason = "Source account not found: " + event.getSourceAccountId();
             log.error("Cannot reserve funds: Source account not found by ID or account number: {}", event.getSourceAccountId());
-            publishPaymentFailure(event, "Source account not found: " + event.getSourceAccountId());
+            publishPaymentFailure(event, reason);
+            inboxService.saveInbox(messageId, eventType, event, InboxStatus.PROCESSED, reason);
             return;
         }
 
@@ -141,6 +155,7 @@ public class AccountServiceImpl implements AccountService {
         if (account.getStatus() != AccountStatus.ACTIVE) {
             log.warn("Cannot reserve funds: Account {} is not active. Status: {}", event.getSourceAccountId(), account.getStatus());
             publishPaymentFailure(event, MessageConstants.ACCOUNT_NOT_ACTIVE);
+            inboxService.saveInbox(messageId, eventType, event, InboxStatus.PROCESSED, MessageConstants.ACCOUNT_NOT_ACTIVE);
             return;
         }
 
@@ -148,6 +163,7 @@ public class AccountServiceImpl implements AccountService {
             log.warn("Cannot reserve funds: Insufficient balance in account {}. Available: {}, Requested: {}",
                     event.getSourceAccountId(), account.getAvailableBalance(), event.getAmount());
             publishPaymentFailure(event, MessageConstants.INSUFFICIENT_FUNDS);
+            inboxService.saveInbox(messageId, eventType, event, InboxStatus.PROCESSED, MessageConstants.INSUFFICIENT_FUNDS);
             return;
         }
 
@@ -166,6 +182,7 @@ public class AccountServiceImpl implements AccountService {
                 .build();
 
         saveOutbox("Payment", event.getPaymentId(), EventTypes.PAYMENT_RESERVED.name(), reservedEvent);
+        inboxService.saveInbox(messageId, eventType, event, InboxStatus.PROCESSED, null);
 
         log.info("Funds reserved for paymentId: {}. Account {} new available: {}, reserved: {}",
                 event.getPaymentId(), savedAccount.getAccountNumber(), savedAccount.getAvailableBalance(), savedAccount.getReservedBalance());

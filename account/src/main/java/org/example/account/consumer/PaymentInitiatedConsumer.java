@@ -22,6 +22,11 @@ public class PaymentInitiatedConsumer {
         log.info("Received PaymentInitiatedEvent for paymentId: {}, sourceAccount: {}, amount: {}",
                 event.getPaymentId(), event.getSourceAccountId(), event.getAmount());
 
-        accountService.handlePaymentInitiated(event);
+        try {
+            accountService.handlePaymentInitiated(event);
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            log.warn("Duplicate PaymentInitiatedEvent concurrently detected for paymentId: {}. Safely skipped.", event.getPaymentId());
+        }
     }
 }
+
