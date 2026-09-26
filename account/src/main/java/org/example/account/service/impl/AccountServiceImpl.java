@@ -16,6 +16,8 @@ import org.example.account.enums.EventTypes;
 import org.example.account.enums.OutboxStatus;
 import org.example.account.event.AccountDepositedEvent;
 import org.example.account.event.AccountReservedEvent;
+import org.example.account.event.PaymentInitiatedEvent;
+import org.example.account.event.PaymentReservedEvent;
 import org.example.account.exception.AccountInactiveException;
 import org.example.account.exception.InsufficientFundsException;
 import org.example.account.exception.ResourceNotFoundException;
@@ -29,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -117,6 +120,71 @@ public class AccountServiceImpl implements AccountService {
         return accountMapper.toResponseDto(savedAccount);
     }
 
+    @Override
+    @Transactional
+    public void handlePaymentInitiated(PaymentInitiatedEvent event) {
+        log.info("Processing PaymentInitiatedEvent for paymentId: {}, sourceAccount: {}, amount: {}",
+                event.getPaymentId(), event.getSourceAccountId(), event.getAmount());
+
+        // Support looking up account by either primary key UUID (id) OR accountNumber
+        Optional<Account> accountOpt = accountRepository.findById(event.getSourceAccountId())
+                .or(() -> accountRepository.findAccountByAccountNumber(event.getSourceAccountId()));
+
+        if (accountOpt.isEmpty()) {
+            log.error("Cannot reserve funds: Source account not found by ID or account number: {}", event.getSourceAccountId());
+            publishPaymentFailure(event, "Source account not found: " + event.getSourceAccountId());
+            return;
+        }
+
+        Account account = accountOpt.get();
+
+        if (account.getStatus() != AccountStatus.ACTIVE) {
+            log.warn("Cannot reserve funds: Account {} is not active. Status: {}", event.getSourceAccountId(), account.getStatus());
+            publishPaymentFailure(event, MessageConstants.ACCOUNT_NOT_ACTIVE);
+            return;
+        }
+
+        if (account.getAvailableBalance().compareTo(event.getAmount()) < 0) {
+            log.warn("Cannot reserve funds: Insufficient balance in account {}. Available: {}, Requested: {}",
+                    event.getSourceAccountId(), account.getAvailableBalance(), event.getAmount());
+            publishPaymentFailure(event, MessageConstants.INSUFFICIENT_FUNDS);
+            return;
+        }
+
+        account.setAvailableBalance(account.getAvailableBalance().subtract(event.getAmount()));
+        account.setReservedBalance(account.getReservedBalance().add(event.getAmount()));
+        Account savedAccount = accountRepository.save(account);
+
+        PaymentReservedEvent reservedEvent = PaymentReservedEvent.builder()
+                .paymentId(event.getPaymentId())
+                .userId(event.getUserId())
+                .sourceAccountId(event.getSourceAccountId())
+                .amount(event.getAmount())
+                .currency(event.getCurrency())
+                .status("FUNDS_RESERVED")
+                .message("funds reserved")
+                .build();
+
+        saveOutbox("Payment", event.getPaymentId(), EventTypes.PAYMENT_RESERVED.name(), reservedEvent);
+
+        log.info("Funds reserved for paymentId: {}. Account {} new available: {}, reserved: {}",
+                event.getPaymentId(), savedAccount.getAccountNumber(), savedAccount.getAvailableBalance(), savedAccount.getReservedBalance());
+    }
+
+    private void publishPaymentFailure(PaymentInitiatedEvent event, String reason) {
+        PaymentReservedEvent failureEvent = PaymentReservedEvent.builder()
+                .paymentId(event.getPaymentId())
+                .userId(event.getUserId())
+                .sourceAccountId(event.getSourceAccountId())
+                .amount(event.getAmount())
+                .currency(event.getCurrency())
+                .status("FAILED")
+                .message(reason)
+                .build();
+
+        saveOutbox("Payment", event.getPaymentId(), EventTypes.PAYMENT_RESERVED.name(), failureEvent);
+    }
+
     private void saveAccountDepositedOutbox(Account account, BigDecimal amount) {
         AccountDepositedEvent event = AccountDepositedEvent.builder()
                 .accountId(account.getId())
@@ -129,7 +197,7 @@ public class AccountServiceImpl implements AccountService {
                 .status(account.getStatus().name())
                 .build();
 
-        saveOutbox( account.getId(), EventTypes.ACCOUNT_DEPOSIT.name(), event);
+        saveOutbox("Account", account.getId(), EventTypes.ACCOUNT_DEPOSIT.name(), event);
     }
 
     private void saveAccountReservedOutbox(Account account) {
@@ -143,14 +211,14 @@ public class AccountServiceImpl implements AccountService {
                 .status(account.getStatus().name())
                 .build();
 
-        saveOutbox(account.getId(), EventTypes.ACCOUNT_RESERVED.name(), event);
+        saveOutbox("Account", account.getId(), EventTypes.ACCOUNT_RESERVED.name(), event);
     }
 
-    private void saveOutbox( String eventId, String eventType, Object event) {
+    private void saveOutbox(String type, String eventId, String eventType, Object event) {
         try {
             String payload = objectMapper.writeValueAsString(event);
             Outbox outbox = Outbox.builder()
-                    .type("Account")
+                    .type(type)
                     .eventId(eventId != null ? eventId : UUID.randomUUID().toString())
                     .eventType(eventType)
                     .payload(payload)

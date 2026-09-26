@@ -39,5 +39,4 @@ public abstract class BaseEntity {
 
     private boolean deleted;
 
-
 }

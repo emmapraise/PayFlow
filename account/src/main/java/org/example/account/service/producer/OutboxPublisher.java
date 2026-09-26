@@ -26,6 +26,9 @@ public class OutboxPublisher {
     @Value("${application.kafka.topics.account-reserved}")
     private String accountReservedTopic;
 
+    @Value("${application.kafka.topics.payment-reserved:payment.reserved}")
+    private String paymentReservedTopic;
+
     private final OutboxRepository outboxRepository;
     private final KafkaTemplate<String, String> stringKafkaTemplate;
 
@@ -67,6 +70,8 @@ public class OutboxPublisher {
             return accountDepositedTopic;
         } else if (EventTypes.ACCOUNT_RESERVED.name().equals(eventType)) {
             return accountReservedTopic;
+        } else if (EventTypes.PAYMENT_RESERVED.name().equals(eventType)) {
+            return paymentReservedTopic;
         }
         return null;
     }
