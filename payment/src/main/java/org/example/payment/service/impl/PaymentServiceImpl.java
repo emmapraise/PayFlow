@@ -10,6 +10,7 @@ import org.example.payment.dto.response.PaymentResponse;
 import org.example.payment.entity.Outbox;
 import org.example.payment.entity.Payment;
 import org.example.payment.enums.EventTypes;
+import org.example.payment.enums.InboxStatus;
 import org.example.payment.enums.OutboxStatus;
 import org.example.payment.enums.PaymentStatus;
 import org.example.payment.event.PaymentInitiatedEvent;
@@ -19,6 +20,7 @@ import org.example.payment.exception.ResourceNotFoundException;
 import org.example.payment.mapper.PaymentMapper;
 import org.example.payment.repository.OutboxRepository;
 import org.example.payment.repository.PaymentRepository;
+import org.example.payment.service.InboxService;
 import org.example.payment.service.PaymentService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +35,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final OutboxRepository outboxRepository;
+    private final InboxService inboxService;
     private final PaymentMapper paymentMapper;
     private final ObjectMapper objectMapper;
 
@@ -77,6 +80,14 @@ public class PaymentServiceImpl implements PaymentService {
         log.info("Received PaymentReservedEvent for paymentId: {}, sourceAccount: {}, status: {}", 
                 event.getPaymentId(), event.getSourceAccountId(), event.getStatus());
 
+        String messageId = event.getPaymentId();
+        String eventType = EventTypes.PAYMENT_RESERVED.name();
+
+        if (inboxService.isAlreadyProcessed(messageId, eventType)) {
+            log.warn("PaymentReservedEvent already processed for paymentId: {}. Skipping duplicate.", messageId);
+            return;
+        }
+
         Payment payment = paymentRepository.findById(event.getPaymentId())
                 .orElseThrow(() -> new ResourceNotFoundException(MessageConstants.PAYMENT_NOT_FOUND));
 
@@ -90,6 +101,7 @@ public class PaymentServiceImpl implements PaymentService {
         }
 
         paymentRepository.save(payment);
+        inboxService.saveInbox(messageId, eventType, event, InboxStatus.PROCESSED, null);
     }
 
     @Override

@@ -22,7 +22,12 @@ public class PaymentEventConsumer {
     public void consumePaymentReservedEvent(PaymentReservedEvent event) {
         log.info("Received PaymentReservedEvent for paymentId: {}, sourceAccount: {}",
                 event.getPaymentId(), event.getSourceAccountId());
-        paymentService.handlePaymentReserved(event);
-        log.info("Payment {} updated successfully: {}", event.getPaymentId(), MessageConstants.FUNDS_RESERVED);
+        try {
+            paymentService.handlePaymentReserved(event);
+            log.info("Payment {} updated successfully: {}", event.getPaymentId(), MessageConstants.FUNDS_RESERVED);
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            log.warn("Duplicate PaymentReservedEvent concurrently detected for paymentId: {}. Safely skipped.", event.getPaymentId());
+        }
     }
 }
+
