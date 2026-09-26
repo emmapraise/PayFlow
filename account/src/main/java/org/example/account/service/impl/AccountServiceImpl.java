@@ -1,23 +1,35 @@
 package org.example.account.service.impl;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.account.constants.MessageConstants;
 import org.example.account.dto.request.DepositDto;
 import org.example.account.dto.request.CreateAccountDto;
+import org.example.account.dto.request.ReserveFundsDto;
 import org.example.account.dto.response.AccountResponse;
 import org.example.account.entity.Account;
+import org.example.account.entity.Outbox;
 import org.example.account.enums.AccountStatus;
+import org.example.account.enums.EventTypes;
+import org.example.account.enums.OutboxStatus;
+import org.example.account.event.AccountDepositedEvent;
+import org.example.account.event.AccountReservedEvent;
 import org.example.account.exception.AccountInactiveException;
+import org.example.account.exception.InsufficientFundsException;
 import org.example.account.exception.ResourceNotFoundException;
 import org.example.account.mapper.AccountMapper;
 import org.example.account.repository.AccountRepository;
+import org.example.account.repository.OutboxRepository;
 import org.example.account.service.AccountService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Service
@@ -29,7 +41,9 @@ public class AccountServiceImpl implements AccountService {
     private String bankCode;
 
     private final AccountRepository accountRepository;
+    private final OutboxRepository outboxRepository;
     private final AccountMapper accountMapper;
+    private final ObjectMapper objectMapper;
 
     @Override
     public AccountResponse createAccount(CreateAccountDto createAccountDto) {
@@ -64,9 +78,91 @@ public class AccountServiceImpl implements AccountService {
 
         account.setAvailableBalance(account.getAvailableBalance().add(dto.amount()));
         Account savedAccount = accountRepository.save(account);
+
+        // Write event to Outbox table
+        saveAccountDepositedOutbox(savedAccount, dto.amount());
+
         log.info("Deposit of {} successful for account {}. New balance: {}", 
                 dto.amount(), dto.accountNumber(), savedAccount.getAvailableBalance());
         return accountMapper.toResponseDto(savedAccount);
+    }
+
+    @Override
+    @Transactional
+    public AccountResponse reserveFunds(ReserveFundsDto dto) {
+        Account account = accountRepository.findAccountByAccountNumber(dto.accountNumber())
+                .orElseThrow(() -> new ResourceNotFoundException(MessageConstants.ACCOUNT_NOT_FOUND));
+
+        if (account.getStatus() != AccountStatus.ACTIVE) {
+            log.warn("Reserve funds rejected: Account {} is not active. Status: {}", dto.accountNumber(), account.getStatus());
+            throw new AccountInactiveException(MessageConstants.ACCOUNT_NOT_ACTIVE);
+        }
+
+        if (account.getAvailableBalance().compareTo(dto.amount()) < 0) {
+            log.warn("Reserve funds rejected: Insufficient funds for account {}. Available: {}, Requested: {}",
+                    dto.accountNumber(), account.getAvailableBalance(), dto.amount());
+            throw new InsufficientFundsException(MessageConstants.INSUFFICIENT_FUNDS);
+        }
+
+        account.setAvailableBalance(account.getAvailableBalance().subtract(dto.amount()));
+        account.setReservedBalance(account.getReservedBalance().add(dto.amount()));
+        Account savedAccount = accountRepository.save(account);
+
+        // Write event to Outbox table
+        saveAccountReservedOutbox(savedAccount);
+
+        log.info("Reserved {} successfully for account {}. Available: {}, Reserved: {}",
+                dto.amount(), dto.accountNumber(), savedAccount.getAvailableBalance(), savedAccount.getReservedBalance());
+
+        return accountMapper.toResponseDto(savedAccount);
+    }
+
+    private void saveAccountDepositedOutbox(Account account, BigDecimal amount) {
+        AccountDepositedEvent event = AccountDepositedEvent.builder()
+                .accountId(account.getId())
+                .userId(account.getUserId())
+                .accountNumber(account.getAccountNumber())
+                .ownerType(account.getOwnerType())
+                .depositedAmount(amount)
+                .availableBalance(account.getAvailableBalance())
+                .reservedBalance(account.getReservedBalance())
+                .status(account.getStatus().name())
+                .build();
+
+        saveOutbox( account.getId(), EventTypes.ACCOUNT_DEPOSIT.name(), event);
+    }
+
+    private void saveAccountReservedOutbox(Account account) {
+        AccountReservedEvent event = AccountReservedEvent.builder()
+                .accountId(account.getId())
+                .userId(account.getUserId())
+                .accountNumber(account.getAccountNumber())
+                .ownerType(account.getOwnerType())
+                .availableBalance(account.getAvailableBalance())
+                .reservedBalance(account.getReservedBalance())
+                .status(account.getStatus().name())
+                .build();
+
+        saveOutbox(account.getId(), EventTypes.ACCOUNT_RESERVED.name(), event);
+    }
+
+    private void saveOutbox( String eventId, String eventType, Object event) {
+        try {
+            String payload = objectMapper.writeValueAsString(event);
+            Outbox outbox = Outbox.builder()
+                    .type("Account")
+                    .eventId(eventId != null ? eventId : UUID.randomUUID().toString())
+                    .eventType(eventType)
+                    .payload(payload)
+                    .outboxStatus(OutboxStatus.PENDING)
+                    .retryCount(0)
+                    .build();
+            outboxRepository.save(outbox);
+            log.info("Outbox record created for eventType: {}, eventId: {}", eventType, outbox.getEventId());
+        } catch (JsonProcessingException e) {
+            log.error("Failed to serialize outbox event payload for eventType: {}", eventType, e);
+            throw new RuntimeException("Failed to serialize outbox event", e);
+        }
     }
 
     private String generateAccountNumber() {

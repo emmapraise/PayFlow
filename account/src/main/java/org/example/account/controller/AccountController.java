@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.account.constants.MessageConstants;
 import org.example.account.dto.request.DepositDto;
 import org.example.account.dto.request.CreateAccountDto;
+import org.example.account.dto.request.ReserveFundsDto;
 import org.example.account.dto.response.ApiResponse;
 import org.example.account.dto.response.AccountResponse;
 import org.example.account.service.AccountService;
@@ -38,5 +39,10 @@ public class AccountController {
     @PostMapping("/deposit")
     public ResponseEntity<ApiResponse<AccountResponse>> deposit(@Valid @RequestBody DepositDto dto) {
         return new ResponseEntity<>(ApiResponse.success(accountService.deposit(dto), MessageConstants.DEPOSIT_SUCCESS), HttpStatus.OK);
+    }
+
+    @PostMapping("/reserve")
+    public ResponseEntity<ApiResponse<AccountResponse>> reserve(@Valid @RequestBody ReserveFundsDto dto) {
+        return new ResponseEntity<>(ApiResponse.success(accountService.reserveFunds(dto), MessageConstants.FUNDS_RESERVED_SUCCESS), HttpStatus.OK);
     }
 }
