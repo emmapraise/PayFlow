@@ -1,0 +1,34 @@
+package org.example.account.config;
+
+import org.apache.kafka.clients.admin.NewTopic;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.kafka.config.TopicBuilder;
+
+@Configuration
+public class KafkaTopicConfig {
+    @Value("${application.kafka.topics.account-reserved}")
+    private String accountReservedTopic;
+
+    @Value("${application.kafka.topics.account-deposited}")
+    private String accountDepositedTopic;
+
+    @Bean
+    public NewTopic AccountReservedTopic(){
+        return TopicBuilder
+                .name(accountReservedTopic)
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    public NewTopic AccountDepositedTopic(){
+        return TopicBuilder
+                .name(accountDepositedTopic)
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
+}

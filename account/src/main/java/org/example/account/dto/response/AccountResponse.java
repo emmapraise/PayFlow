@@ -2,7 +2,7 @@ package org.example.account.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
-import org.example.account.AccountStatus;
+import org.example.account.enums.AccountStatus;
 
 import java.math.BigDecimal;
 

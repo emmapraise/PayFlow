@@ -1,5 +1,6 @@
 package org.example.account.service;
 
+import org.example.account.dto.request.DepositDto;
 import org.example.account.dto.request.CreateAccountDto;
 import org.example.account.dto.response.AccountResponse;
 
@@ -11,4 +12,6 @@ public interface AccountService {
     List<AccountResponse> getUserAccounts(String userId);
 
     AccountResponse getAccountByAccountNumber(String accountNumber);
+
+    AccountResponse deposit(DepositDto dto);
 }

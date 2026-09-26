@@ -3,7 +3,7 @@ package org.example.account.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
-import org.example.account.AccountStatus;
+import org.example.account.enums.AccountStatus;
 
 import java.math.BigDecimal;
 
