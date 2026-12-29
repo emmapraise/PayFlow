@@ -12,11 +12,14 @@ case ${1:-} in
     n=${2:?issue number}
     git diff --quiet HEAD || { echo "Commit or stash your changes first."; exit 1; }
     slug=$(gh issue view "$n" --json title --jq '.title|ascii_downcase|gsub("[^a-z0-9]+";"-")|.[0:40]|sub("-$";"")')
-    branch="$n-$slug"
+    branch="$n-${slug:-task}"
     git switch -q main
     git pull -q --ff-only
     if git show-ref -q "refs/heads/$branch"; then
       git switch -q "$branch"
+    elif git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+      git fetch -q origin "$branch"
+      git switch -q --track "origin/$branch"
     else
       gh issue develop "$n" --base main --name "$branch" --checkout
     fi
@@ -24,7 +27,8 @@ case ${1:-} in
     item=$(gh project item-add $BOARD --owner $OWNER --url "$url" --format json --jq .id)
     project=$(gh project view $BOARD --owner $OWNER --format json --jq .id)
     read -r field option <<<"$(gh project field-list $BOARD --owner $OWNER --format json \
-      --jq '.fields[]|select(.name=="Status")|"\(.id) \(.options[]|select(.name=="In Progress").id)"')"
+      --jq '.fields[]|select(.name=="Status")|"\(.id) \(.options[]|select(.name=="In Progress").id)"')" || true
+    [[ -n ${field:-} && -n ${option:-} ]] || { echo "Board $BOARD has no 'In Progress' status."; exit 1; }
     gh project item-edit --project-id "$project" --id "$item" --field-id "$field" --single-select-option-id "$option" >/dev/null
     echo "Issue #$n is In Progress on branch $branch"
     ;;
