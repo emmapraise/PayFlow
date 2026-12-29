@@ -105,12 +105,6 @@ public class AccountServiceImpl implements AccountService {
             throw new AccountInactiveException(MessageConstants.ACCOUNT_NOT_ACTIVE);
         }
 
-        if (account.getAvailableBalance().compareTo(dto.amount()) < 0) {
-            log.warn("Reserve funds rejected: Insufficient funds for account {}. Available: {}, Requested: {}",
-                    dto.accountNumber(), account.getAvailableBalance(), dto.amount());
-            throw new InsufficientFundsException(MessageConstants.INSUFFICIENT_FUNDS);
-        }
-
         account.setAvailableBalance(account.getAvailableBalance().subtract(dto.amount()));
         account.setReservedBalance(account.getReservedBalance().add(dto.amount()));
         Account savedAccount = accountRepository.save(account);
