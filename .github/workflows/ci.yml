@@ -92,6 +92,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      issues: write # without it a merge does not close the linked issue
     env:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.html_url }}
