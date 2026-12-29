@@ -69,6 +69,13 @@ jobs:
         env:
           VERDICT: ${{ steps.claude.outputs.structured_output }}
         run: test "$(jq -r .blocking <<<"$VERDICT")" = "false"
+      # Needs the repo setting "Allow GitHub Actions to create and approve pull requests"
+      - name: Approve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERDICT: ${{ steps.claude.outputs.structured_output }}
+          PR: ${{ github.event.pull_request.html_url }}
+        run: gh pr review "$PR" --approve --body "$(jq -r .summary <<<"$VERDICT")"
 
   # Runs only when every test and the review passed (a skipped review skips this too)
   merge:
