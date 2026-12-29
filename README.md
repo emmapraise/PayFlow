@@ -10,7 +10,7 @@ A payment platform built as microservices with Java 25, Spring Boot, Kafka and P
 | `account` | 8082 | `payflow_account_db` |
 | `payment` | 8083 | `payflow_payment_db` |
 
-Known gaps: `account` does not currently build from the command line, account and payment endpoints have no authentication yet, and payments stop once funds are reserved. Do not deploy it with real data.
+Known gaps: account and payment endpoints have no authentication yet, and payments stop once funds are reserved. Do not deploy it with real data.
 
 ## Running locally
 
